@@ -34,7 +34,7 @@ classifiers = [
   "Topic :: Security :: Cryptography",
 ]
 dependencies = [
-  "chof-calc>=0.1.0a0",
+  "chof-calc @ git+https://github.com/Wolfgangrush/chof-calc.git",
   "cryptography>=42",
 ]
 
@@ -48,6 +48,9 @@ chof-kernel = "chof_kernel.cli:main"
 Homepage = "https://github.com/Wolfgangrush/chof-kernel"
 Documentation = "https://chof-kernel.readthedocs.io"
 Repository = "https://github.com/Wolfgangrush/chof-kernel"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chof_kernel"]
