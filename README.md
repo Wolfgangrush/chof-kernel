@@ -231,22 +231,25 @@ system. A stateful variant is on the roadmap for v0.2.
 
 ## Install
 
-From PyPI (forthcoming):
+> **Note:** `chof-kernel` and its `chof-calc` dependency are **not currently published on PyPI** (`pip install chof-kernel` will not resolve). Install from GitHub or a local clone instead; both methods require `git` in `PATH`.
+
+Install directly from GitHub with one command:
 
 ```bash
-pip install chof-kernel
+pip install "git+https://github.com/Wolfgangrush/chof-kernel.git"
 ```
 
-This automatically pulls `chof-calc` (the math-layer dependency) and
-`cryptography` (Ed25519 primitives).
-
-From source (today):
+Or install from a fresh clone (including `pytest` for development):
 
 ```bash
-git clone https://github.com/Wolfgangrush/chof-kernel
+git clone https://github.com/Wolfgangrush/chof-kernel.git
 cd chof-kernel
 pip install -e ".[dev]"
 ```
+
+This automatically pulls [`chof-calc`](https://github.com/Wolfgangrush/chof-calc)
+directly from GitHub (via the PEP 508 git reference in `pyproject.toml`) and
+`cryptography` (Ed25519 primitives) from PyPI.
 
 Requires Python 3.10 or newer. Two runtime dependencies:
 
