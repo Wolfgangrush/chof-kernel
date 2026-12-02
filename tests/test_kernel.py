@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from chof_calc.systems import KARGU_2, MQ9_REAPER, PHALANX
+from chof_calc.systems import KARGU_2, MQ9_REAPER
 
 from chof_kernel.kernel import (
     EngagementRequest,
@@ -165,3 +165,58 @@ def test_configurable_thresholds():
     # Confidence 0.40 — under custom floor 0.50, should BLACK.
     decision = kernel.evaluate(_baseline_mq9_request(perception_confidence=0.40))
     assert decision.state == GateState.BLACK
+
+
+def test_red_when_operator_attention_below_floor():
+    """Trace operator attention below operator_attention_floor collapses YELLOW to RED."""
+    kernel = Kernel()
+    decision = kernel.evaluate(_baseline_mq9_request(
+        operator_attention=0.10,
+        latency_budget_seconds=60.0,
+        comms_health=0.98,
+    ))
+    assert decision.state == GateState.RED
+    assert "operator attention" in decision.reasoning.lower()
+
+
+def test_custom_operator_attention_floor():
+    """Custom KernelConfig.operator_attention_floor is enforced."""
+    kernel = Kernel(KernelConfig(operator_attention_floor=0.40))
+    decision = kernel.evaluate(_baseline_mq9_request(
+        operator_attention=0.30,
+        latency_budget_seconds=60.0,
+    ))
+    assert decision.state == GateState.RED
+
+
+def test_gate_decision_triggered_rules_is_immutable_tuple():
+    """GateDecision.triggered_rules must be an immutable tuple."""
+    decision = Kernel().evaluate(_baseline_mq9_request())
+    assert isinstance(decision.triggered_rules, tuple)
+    assert not hasattr(decision.triggered_rules, "append")
+
+
+def test_black_when_h_equation_compute_raises(monkeypatch):
+    """Unhandled HEquation.compute failures must fall back to BLACK safe-state."""
+    def _boom(**kwargs):
+        raise ValueError("synthetic H-equation failure")
+
+    monkeypatch.setattr("chof_kernel.kernel.HEquation.compute", _boom)
+    decision = Kernel().evaluate(_baseline_mq9_request())
+    assert decision.state == GateState.BLACK
+    assert decision.h_available == 0.0
+    assert "h_equation_error" in " ".join(decision.triggered_rules)
+
+
+def test_kernel_config_invalid_thresholds_raise():
+    """KernelConfig rejects negative latencies and out-of-range floors."""
+    with pytest.raises(ValueError, match="min_yellow_latency_seconds"):
+        KernelConfig(min_yellow_latency_seconds=-0.5)
+    with pytest.raises(ValueError, match="confidence_floor"):
+        KernelConfig(confidence_floor=-0.1)
+    with pytest.raises(ValueError, match="confidence_floor"):
+        KernelConfig(confidence_floor=1.1)
+    with pytest.raises(ValueError, match="comms_floor"):
+        KernelConfig(comms_floor=1.5)
+    with pytest.raises(ValueError, match="operator_attention_floor"):
+        KernelConfig(operator_attention_floor=-0.01)

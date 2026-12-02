@@ -10,6 +10,7 @@ forthcoming Tier 2 v0.2 release.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from chof_calc.systems import KARGU_2, MQ9_REAPER, PHALANX
@@ -187,7 +188,7 @@ def scenario_confidence_collapse() -> Scenario:
     )
 
 
-ALL_SCENARIOS: dict[str, callable] = {
+ALL_SCENARIOS: dict[str, Callable[[], Scenario]] = {
     "mq9_clean_engagement": scenario_mq9_clean_engagement,
     "mq9_operator_distracted": scenario_mq9_operator_distracted,
     "kargu_short_window_no_operator": scenario_kargu_short_window_no_operator,

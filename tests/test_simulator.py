@@ -5,7 +5,7 @@ Verifies that each canonical scenario produces the expected gate state
 end-to-end through the kernel + audit log + chain verification.
 """
 
-from chof_kernel.simulator import ALL_SCENARIOS, list_scenarios, run_scenario
+from chof_kernel.simulator import list_scenarios, run_scenario
 
 
 def test_all_scenarios_registered():
@@ -21,7 +21,7 @@ def test_all_scenarios_registered():
 
 def test_mq9_clean_engagement_is_green():
     _, log, scenario, decisions = run_scenario("mq9_clean_engagement")
-    for step, dec in zip(scenario.steps, decisions):
+    for step, dec in zip(scenario.steps, decisions, strict=True):
         assert dec.state == step.expected_state, (
             f"step {step.label!r}: expected {step.expected_state.value} "
             f"got {dec.state.value}"
@@ -32,7 +32,7 @@ def test_mq9_clean_engagement_is_green():
 
 def test_mq9_operator_distracted_is_yellow():
     _, log, scenario, decisions = run_scenario("mq9_operator_distracted")
-    for step, dec in zip(scenario.steps, decisions):
+    for step, dec in zip(scenario.steps, decisions, strict=True):
         assert dec.state == step.expected_state
     ok, _ = log.verify()
     assert ok
@@ -40,7 +40,7 @@ def test_mq9_operator_distracted_is_yellow():
 
 def test_kargu_short_window_is_red():
     _, log, scenario, decisions = run_scenario("kargu_short_window_no_operator")
-    for step, dec in zip(scenario.steps, decisions):
+    for step, dec in zip(scenario.steps, decisions, strict=True):
         assert dec.state == step.expected_state
     ok, _ = log.verify()
     assert ok
@@ -48,7 +48,7 @@ def test_kargu_short_window_is_red():
 
 def test_phalanx_geofence_violation_is_black():
     _, log, scenario, decisions = run_scenario("phalanx_geofence_violation")
-    for step, dec in zip(scenario.steps, decisions):
+    for step, dec in zip(scenario.steps, decisions, strict=True):
         assert dec.state == step.expected_state
     ok, _ = log.verify()
     assert ok
@@ -56,7 +56,7 @@ def test_phalanx_geofence_violation_is_black():
 
 def test_confidence_collapse_is_black():
     _, log, scenario, decisions = run_scenario("confidence_collapse")
-    for step, dec in zip(scenario.steps, decisions):
+    for step, dec in zip(scenario.steps, decisions, strict=True):
         assert dec.state == step.expected_state
     ok, _ = log.verify()
     assert ok

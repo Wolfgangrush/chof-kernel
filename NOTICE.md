@@ -134,6 +134,6 @@ proper oversight architecture.
 ## 8. Reporting Issues
 
 Bug reports, methodology critique, academic correspondence:
-<https://github.com/wolfgang-rush/chof-kernel/issues>.
+<https://github.com/Wolfgangrush/chof-kernel/issues>.
 
-Security vulnerability disclosure: see `SECURITY.md` (forthcoming).
+Security vulnerability disclosure: see `SECURITY.md`.

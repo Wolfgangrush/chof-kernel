@@ -8,8 +8,7 @@ that the host system acts on.
 
 from __future__ import annotations
 
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 
 from chof_calc.elements import Elements
@@ -107,8 +106,12 @@ class GateDecision:
     """Effective human oversight currently available, [0, 100]."""
     reasoning: str
     """Human-readable explanation of why this state was chosen."""
-    triggered_rules: list[str] = field(default_factory=list)
+    triggered_rules: tuple[str, ...] = ()
     """Which kernel rules fired in producing this decision."""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.triggered_rules, tuple):
+            object.__setattr__(self, "triggered_rules", tuple(self.triggered_rules))
 
 
 @dataclass(frozen=True)
@@ -127,6 +130,20 @@ class KernelConfig:
     # If comms_health falls below this, operator confirmation cannot be
     # trusted; YELLOW collapses to RED.
     comms_floor: float = 0.50
+
+    # If operator_attention falls below this, operator confirmation cannot
+    # be relied upon; YELLOW collapses to RED.
+    operator_attention_floor: float = 0.20
+
+    def __post_init__(self) -> None:
+        if not (self.min_yellow_latency_seconds >= 0):
+            raise ValueError("min_yellow_latency_seconds must be >= 0")
+        if not (0.0 <= self.confidence_floor <= 1.0):
+            raise ValueError("confidence_floor must be in [0,1]")
+        if not (0.0 <= self.comms_floor <= 1.0):
+            raise ValueError("comms_floor must be in [0,1]")
+        if not (0.0 <= self.operator_attention_floor <= 1.0):
+            raise ValueError("operator_attention_floor must be in [0,1]")
 
     # How operator attention and comms health combine into effective
     # available oversight.
@@ -200,11 +217,26 @@ class Kernel:
             )
 
         # ---- compute H_required (the assessed system's H_quantity) ----
-        result = HEquation.compute(
-            elements=request.elements,
-            weights=request.weights,
-            transparency=request.transparency,
-        )
+        try:
+            result = HEquation.compute(
+                elements=request.elements,
+                weights=request.weights,
+                transparency=request.transparency,
+            )
+        except Exception as exc:
+            triggered.append(f"BLACK: h_equation_error ({type(exc).__name__})")
+            return GateDecision(
+                request_id=request.request_id,
+                timestamp=request.timestamp,
+                state=GateState.BLACK,
+                h_required=0.0,
+                h_available=0.0,
+                reasoning=(
+                    f"H-equation evaluation failed ({exc}). "
+                    f"Kill-switch activated; system enters safe-state."
+                ),
+                triggered_rules=tuple(triggered),
+            )
         h_required = result.h_quantity
 
         # ---- compute H_available from operator attention + comms ----
@@ -244,7 +276,7 @@ class Kernel:
                     f"Oversight available ({h_available:.1f}%) meets "
                     f"required ({h_required:.1f}%). Engagement authorised."
                 ),
-                triggered_rules=triggered,
+                triggered_rules=tuple(triggered),
             )
 
         # H_required exceeds H_available — YELLOW or RED depending on
@@ -252,6 +284,7 @@ class Kernel:
         if (
             request.latency_budget_seconds >= self.config.min_yellow_latency_seconds
             and request.operator_attention > 0
+            and request.operator_attention >= self.config.operator_attention_floor
             and request.comms_health >= self.config.comms_floor
         ):
             triggered.append(
@@ -274,7 +307,7 @@ class Kernel:
                     f"required within {request.latency_budget_seconds:.1f}s "
                     f"latency budget."
                 ),
-                triggered_rules=triggered,
+                triggered_rules=tuple(triggered),
             )
 
         # RED — no operator, comms degraded, or latency too short.
@@ -286,6 +319,11 @@ class Kernel:
             )
         if request.operator_attention == 0:
             why_red.append("no operator available")
+        elif request.operator_attention < self.config.operator_attention_floor:
+            why_red.append(
+                f"operator attention {request.operator_attention:.2f} < floor "
+                f"{self.config.operator_attention_floor:.2f}"
+            )
         if request.comms_health < self.config.comms_floor:
             why_red.append(
                 f"comms {request.comms_health:.2f} < floor "
@@ -304,7 +342,7 @@ class Kernel:
                 f"is not feasible: {', '.join(why_red)}. Engagement refused; "
                 f"return-to-base authorised."
             ),
-            triggered_rules=triggered,
+            triggered_rules=tuple(triggered),
         )
 
     # ------------------------------------------------------------------
@@ -334,5 +372,5 @@ class Kernel:
             h_required=h_req,
             h_available=0.0,
             reasoning=reasoning,
-            triggered_rules=triggered,
+            triggered_rules=tuple(triggered),
         )

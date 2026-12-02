@@ -76,7 +76,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"  {scenario.description}")
     print()
 
-    for step, decision in zip(scenario.steps, decisions):
+    all_matched = True
+    for step, decision in zip(scenario.steps, decisions, strict=True):
         print(f"STEP: {step.label}")
         print(f"  Expected: {step.expected_state.value:8}  "
               f"Actual: {_state_emoji(decision.state.value)}")
@@ -96,7 +97,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"  Rules fired:")
             for rule in decision.triggered_rules:
                 print(f"    - {rule}")
-        match = "PASS" if decision.state == step.expected_state else "FAIL"
+        matched = decision.state == step.expected_state
+        if not matched:
+            all_matched = False
+        match = "PASS" if matched else "FAIL"
         print(f"  Match: {match}")
         print()
 
@@ -111,7 +115,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.export:
         log.export_json(args.export)
         print(f"Audit log exported to: {args.export}")
-    return 0
+    return 0 if (all_matched and ok) else 1
 
 
 def cmd_run_all(args: argparse.Namespace) -> int:
@@ -121,9 +125,10 @@ def cmd_run_all(args: argparse.Namespace) -> int:
     print()
     pass_count = 0
     fail_count = 0
+    audit_fail_count = 0
     for name in list_scenarios():
         kernel, log, scenario, decisions = run_scenario(name)
-        for step, decision in zip(scenario.steps, decisions):
+        for step, decision in zip(scenario.steps, decisions, strict=True):
             match = decision.state == step.expected_state
             label = "PASS" if match else "FAIL"
             print(
@@ -137,6 +142,8 @@ def cmd_run_all(args: argparse.Namespace) -> int:
                 fail_count += 1
         # Verify each scenario's audit log
         ok, _ = log.verify()
+        if not ok:
+            audit_fail_count += 1
         chain_label = "PASS" if ok else "FAIL"
         print(f"        audit-chain: {chain_label}")
         print()
@@ -144,7 +151,7 @@ def cmd_run_all(args: argparse.Namespace) -> int:
         f"SUMMARY: {pass_count} steps PASS, {fail_count} steps FAIL "
         f"across {len(ALL_SCENARIOS)} scenarios."
     )
-    return 0 if fail_count == 0 else 1
+    return 0 if (fail_count == 0 and audit_fail_count == 0) else 1
 
 
 def cmd_version(args: argparse.Namespace) -> int:
@@ -182,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ver.set_defaults(func=cmd_version)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    return int(args.func(args))
 
 
 if __name__ == "__main__":
