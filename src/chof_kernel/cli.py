@@ -83,7 +83,7 @@ def cmd_run(args: argparse.Namespace) -> int:
               f"Actual: {_state_emoji(decision.state.value)}")
         print(f"  H_required:  {decision.h_required:.2f} %")
         print(f"  H_available: {decision.h_available:.2f} %")
-        print(f"  Reasoning:")
+        print("  Reasoning:")
         words = decision.reasoning.split()
         line = "    "
         for w in words:
@@ -94,7 +94,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if line.strip():
             print(line.rstrip())
         if decision.triggered_rules:
-            print(f"  Rules fired:")
+            print("  Rules fired:")
             for rule in decision.triggered_rules:
                 print(f"    - {rule}")
         matched = decision.state == step.expected_state
