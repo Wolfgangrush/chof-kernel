@@ -39,7 +39,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "ruff==0.15.22", "mypy>=1.10"]
 
 [project.scripts]
 chof-kernel = "chof_kernel.cli:main"
@@ -54,3 +54,8 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chof_kernel"]
+
+[[tool.mypy.overrides]]
+module = ["chof_calc.*"]
+ignore_missing_imports = true
+
